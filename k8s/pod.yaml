@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: users-app
+  labels:
+    app: users-app
+spec:
+  containers:
+    - name: users-app
+      image: users-app:latest
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 5000
+      envFrom:
+        - configMapRef:
+            name: users-app-config
+      volumeMounts:
+        - name: logs
+          mountPath: /app/logs
+  volumes:
+    - name: logs
+      emptyDir: {}
