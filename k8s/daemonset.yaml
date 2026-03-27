@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: log-agent
+  labels:
+    app: log-agent
+spec:
+  selector:
+    matchLabels:
+      app: log-agent
+  template:
+    metadata:
+      labels:
+        app: log-agent
+    spec:
+      containers:
+        - name: log-agent
+          image: busybox:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              LOG_FILE=/logs/app.log
+              echo "[log-agent] Watching $LOG_FILE"
+              while [ ! -f "$LOG_FILE" ]; do
+                echo "[log-agent] Waiting for $LOG_FILE to appear..."
+                sleep 5
+              done
+              echo "[log-agent] File found, tailing logs:"
+              tail -f "$LOG_FILE"
+          volumeMounts:
+            - name: app-logs
+              mountPath: /logs
+              readOnly: true
+      volumes:
+        - name: app-logs
+          hostPath:
+            path: /var/log/users-app
+            type: DirectoryOrCreate
+      tolerations:
+        - operator: Exists

@@ -32,4 +32,6 @@ spec:
               mountPath: /app/logs
       volumes:
         - name: logs
-          emptyDir: {}
+          hostPath:
+            path: /var/log/users-app
+            type: DirectoryOrCreate
