@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+K8S_DIR="$(cd "$(dirname "$0")/k8s" && pwd)"
+
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
+NC='\033[0m'
+
+info()    { echo -e "${GREEN}[INFO]${NC}  $*"; }
+warn()    { echo -e "${YELLOW}[WARN]${NC}  $*"; }
+error()   { echo -e "${RED}[ERROR]${NC} $*" >&2; }
+
+require() {
+  if ! command -v "$1" &>/dev/null; then
+    error "'$1' is not installed or not in PATH"
+    exit 1
+  fi
+}
+
+require kubectl
+
+info "Starting deployment from $K8S_DIR"
+
+# ── 1. ConfigMap ────────────────────────────────────────────────────────────
+info "Applying ConfigMap..."
+kubectl apply -f "$K8S_DIR/configmap.yaml"
+
+# ── 2. Deployment ───────────────────────────────────────────────────────────
+info "Applying Deployment..."
+kubectl apply -f "$K8S_DIR/deployment.yaml"
+
+# ── 3. Service ──────────────────────────────────────────────────────────────
+info "Applying Service..."
+kubectl apply -f "$K8S_DIR/service.yaml"
+
+# ── 4. DaemonSet ────────────────────────────────────────────────────────────
+info "Applying DaemonSet..."
+kubectl apply -f "$K8S_DIR/daemonset.yaml"
+
+# ── 5. CronJob ──────────────────────────────────────────────────────────────
+info "Applying CronJob..."
+kubectl apply -f "$K8S_DIR/cronjob-log-archiver.yaml"
+
+# ── Wait for key components ─────────────────────────────────────────────────
+info "Waiting for Deployment 'users-app' to roll out..."
+if ! kubectl rollout status deployment/users-app --timeout=120s; then
+  error "Deployment 'users-app' did not become ready in time"
+  kubectl get pods -l app=users-app
+  exit 1
+fi
+
+info "Waiting for DaemonSet 'log-agent' to roll out..."
+if ! kubectl rollout status daemonset/log-agent --timeout=120s; then
+  warn "DaemonSet 'log-agent' did not become ready in time"
+fi
+
+# ── Summary ─────────────────────────────────────────────────────────────────
+echo ""
+info "Deployment complete. Current resource status:"
+kubectl get configmap users-app-config
+kubectl get deployment users-app
+kubectl get service users-app
+kubectl get daemonset log-agent
+kubectl get cronjob log-archiver
