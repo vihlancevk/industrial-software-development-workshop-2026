@@ -1,0 +1,32 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: log-archiver
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: log-archiver
+              image: busybox
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+                  tar -czf /tmp/app-logs-${TIMESTAMP}.tar.gz /app/logs/
+                  echo "Archived to /tmp/app-logs-${TIMESTAMP}.tar.gz"
+              volumeMounts:
+                - name: logs
+                  mountPath: /app/logs
+                  readOnly: true
+          volumes:
+            - name: logs
+              hostPath:
+                path: /var/log/users-app
+                type: DirectoryOrCreate
