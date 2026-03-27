@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: users-app
+  labels:
+    app: users-app
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: users-app
+  template:
+    metadata:
+      labels:
+        app: users-app
+      annotations:
+        # Changing this value triggers a rolling restart when the ConfigMap changes.
+        # Update it (e.g. to the current date/commit) after editing configmap.yaml.
+        configmap-hash: "v1"
+    spec:
+      containers:
+        - name: users-app
+          image: users-app:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: users-app-config
+          volumeMounts:
+            - name: logs
+              mountPath: /app/logs
+      volumes:
+        - name: logs
+          emptyDir: {}
