@@ -43,6 +43,14 @@ kubectl apply -f "$K8S_DIR/daemonset.yaml"
 info "Applying CronJob..."
 kubectl apply -f "$K8S_DIR/cronjob-log-archiver.yaml"
 
+# ── 6. Istio Gateway ────────────────────────────────────────────────────────
+info "Applying Istio Gateway..."
+kubectl apply -f "$K8S_DIR/gateway.yaml"
+
+# ── 7. Istio VirtualService ─────────────────────────────────────────────────
+info "Applying Istio VirtualService..."
+kubectl apply -f "$K8S_DIR/virtualservice.yaml"
+
 # ── Wait for key components ─────────────────────────────────────────────────
 info "Waiting for Deployment 'users-app' to roll out..."
 if ! kubectl rollout status deployment/users-app --timeout=120s; then
@@ -64,3 +72,5 @@ kubectl get deployment users-app
 kubectl get service users-app
 kubectl get daemonset log-agent
 kubectl get cronjob log-archiver
+kubectl get gateway users-app-gateway
+kubectl get virtualservice users-app
