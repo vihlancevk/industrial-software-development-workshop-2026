@@ -20,8 +20,19 @@ require() {
 }
 
 require kubectl
+require istioctl
 
 info "Starting deployment from $K8S_DIR"
+
+# ── 0. Istio service mesh setup ─────────────────────────────────────────────
+info "Installing Istio into the cluster (profile: default)..."
+istioctl install --set profile=default -y
+
+info "Enabling automatic sidecar injection in namespace 'default'..."
+kubectl label namespace default istio-injection=enabled --overwrite
+
+info "Waiting for Istio control plane to be ready..."
+kubectl rollout status deployment/istiod -n istio-system --timeout=120s
 
 # ── 1. ConfigMap ────────────────────────────────────────────────────────────
 info "Applying ConfigMap..."
@@ -42,6 +53,20 @@ kubectl apply -f "$K8S_DIR/daemonset.yaml"
 # ── 5. CronJob ──────────────────────────────────────────────────────────────
 info "Applying CronJob..."
 kubectl apply -f "$K8S_DIR/cronjob-log-archiver.yaml"
+
+# ── 6. Istio Gateway ────────────────────────────────────────────────────────
+info "Applying Istio Gateway..."
+kubectl apply -f "$K8S_DIR/gateway.yaml"
+
+# ── 7. Istio VirtualService ─────────────────────────────────────────────────
+# POST /log: 2 s artificial delay + 1 s timeout → always times out (504).
+# Envoy will retry up to 2 times; each retry also times out after 1 s.
+info "Applying Istio VirtualService..."
+kubectl apply -f "$K8S_DIR/virtualservice.yaml"
+
+# ── 8. Istio DestinationRule ─────────────────────────────────────────────────
+info "Applying Istio DestinationRule..."
+kubectl apply -f "$K8S_DIR/destinationrule.yaml"
 
 # ── Wait for key components ─────────────────────────────────────────────────
 info "Waiting for Deployment 'users-app' to roll out..."
@@ -64,3 +89,8 @@ kubectl get deployment users-app
 kubectl get service users-app
 kubectl get daemonset log-agent
 kubectl get cronjob log-archiver
+kubectl get gateway users-app-gateway
+kubectl get virtualservice users-app
+kubectl get destinationrule users-app
+echo ""
+warn "Fault injection is active on POST /log: 2 s delay + 1 s timeout → 504 (up to 2 retries)"

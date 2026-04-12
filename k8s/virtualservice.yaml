@@ -1,0 +1,47 @@
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: users-app
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - users-app-gateway
+  http:
+    - match:
+        - uri:
+            exact: "/log"
+          method:
+            exact: POST
+      fault:
+        delay:
+          percentage:
+            value: 100
+          fixedDelay: 2s
+      timeout: 1s
+      retries:
+        attempts: 2
+        perTryTimeout: 1s
+      route:
+        - destination:
+            host: users-app
+            port:
+              number: 80
+    - match:
+        - uri:
+            exact: "/"
+        - uri:
+            exact: "/status"
+        - uri:
+            exact: "/log"
+        - uri:
+            exact: "/logs"
+      route:
+        - destination:
+            host: users-app
+            port:
+              number: 80
+    - directResponse:
+        status: 404
+        body:
+          string: "Not Found"
