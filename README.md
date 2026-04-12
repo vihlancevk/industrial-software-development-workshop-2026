@@ -6,7 +6,7 @@ A simple Python web API deployed on Kubernetes.
 
 - [Docker](https://docs.docker.com/get-docker/)
 - [kubectl](https://kubernetes.io/docs/tasks/tools/) configured against a running cluster (e.g. `minikube`, `kind`, or a cloud cluster)
-- [Istio](https://istio.io/latest/docs/setup/install/) installed in the cluster (`istioctl install --set profile=demo`)
+- [istioctl](https://istio.io/latest/docs/setup/install/istioctl/) available in `PATH` — the deploy script installs Istio into the cluster automatically
 
 ## Quick Start
 
@@ -22,18 +22,19 @@ docker build -t users-app:latest app/
 bash deploy.sh
 ```
 
-The script applies all manifests in order and waits for key components to become ready:
+The script first sets up the Istio service mesh, then applies all manifests in order and waits for key components to become ready:
 
-| Resource | Kind | Purpose |
-|---|---|---|
-| `users-app-config` | ConfigMap | App configuration (log level, port, …) |
-| `users-app` | Deployment | 3-replica web API |
-| `users-app` | Service | ClusterIP load balancer (port 80 → 5000) |
-| `log-agent` | DaemonSet | Tails app logs on every node |
-| `log-archiver` | CronJob | Archives logs every 10 minutes |
-| `users-app-gateway` | Gateway | Istio ingress gateway, HTTP port 80 |
-| `users-app` | VirtualService | Routes known paths to users-app; fault injection + timeout + retries on `POST /log`; returns 404 for all others |
-| `users-app` | DestinationRule | LEAST_CONN balancing, connection pool limits, ISTIO_MUTUAL mTLS |
+| Step | Resource | Kind | Purpose |
+|------|---|---|---|
+| 0 | `istiod` | Istio control plane | Installs Istio (`profile=default`), enables sidecar injection on namespace `default`, waits for `istiod` to be ready |
+| 1 | `users-app-config` | ConfigMap | App configuration (log level, port, …) |
+| 2 | `users-app` | Deployment | 3-replica web API |
+| 3 | `users-app` | Service | ClusterIP load balancer (port 80 → 5000) |
+| 4 | `log-agent` | DaemonSet | Tails app logs on every node |
+| 5 | `log-archiver` | CronJob | Archives logs every 10 minutes |
+| 6 | `users-app-gateway` | Gateway | Istio ingress gateway, HTTP port 80 |
+| 7 | `users-app` | VirtualService | Routes known paths to users-app; fault injection + timeout + retries on `POST /log`; returns 404 for all others |
+| 8 | `users-app` | DestinationRule | LEAST_CONN balancing, connection pool limits, ISTIO_MUTUAL mTLS |
 
 ### 3. Access the API
 

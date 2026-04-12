@@ -20,8 +20,19 @@ require() {
 }
 
 require kubectl
+require istioctl
 
 info "Starting deployment from $K8S_DIR"
+
+# ── 0. Istio service mesh setup ─────────────────────────────────────────────
+info "Installing Istio into the cluster (profile: default)..."
+istioctl install --set profile=default -y
+
+info "Enabling automatic sidecar injection in namespace 'default'..."
+kubectl label namespace default istio-injection=enabled --overwrite
+
+info "Waiting for Istio control plane to be ready..."
+kubectl rollout status deployment/istiod -n istio-system --timeout=120s
 
 # ── 1. ConfigMap ────────────────────────────────────────────────────────────
 info "Applying ConfigMap..."
