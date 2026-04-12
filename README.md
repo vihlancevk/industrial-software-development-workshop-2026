@@ -32,15 +32,39 @@ The script applies all manifests in order and waits for key components to become
 | `log-agent` | DaemonSet | Tails app logs on every node |
 | `log-archiver` | CronJob | Archives logs every 10 minutes |
 | `users-app-gateway` | Gateway | Istio ingress gateway, HTTP port 80 |
-| `users-app` | VirtualService | Routes gateway traffic to the users-app Service |
+| `users-app` | VirtualService | Routes known paths to users-app; returns 404 for all others |
 
 ### 3. Access the API
 
-Via Istio ingress gateway:
+Get the Istio ingress NodePort and the cluster IP:
 
 ```bash
-export INGRESS_HOST=$(kubectl -n istio-system get service istio-ingressgateway -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-curl http://$INGRESS_HOST/
+export MINIKUBE_IP=$(minikube ip)
+export INGRESS_PORT=$(kubectl -n istio-system get service istio-ingressgateway -o jsonpath='{.spec.ports[?(@.port==80)].nodePort}')
+export GATEWAY=$MINIKUBE_IP:$INGRESS_PORT
+```
+
+Or, if your cluster assigns an external IP (cloud / `minikube tunnel`):
+
+```bash
+export GATEWAY=$(kubectl -n istio-system get service istio-ingressgateway -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+```
+
+#### API endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/` | Welcome message |
+| `GET` | `/status` | Health check — returns `{"status":"ok"}` |
+| `POST` | `/log` | Append a message to the log file |
+| `GET` | `/logs` | Retrieve the log file contents |
+
+Any other path (e.g. `/wrong`) is rejected by the Istio VirtualService with **404 Not Found** before the request reaches the application.
+
+```bash
+curl http://$GATEWAY/          # 200
+curl http://$GATEWAY/status    # 200
+curl http://$GATEWAY/wrong     # 404 (returned by Envoy, not the app)
 ```
 
 Or with port-forward (no Istio ingress needed):

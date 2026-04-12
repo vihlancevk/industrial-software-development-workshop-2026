@@ -8,8 +8,21 @@ spec:
   gateways:
     - users-app-gateway
   http:
-    - route:
+    - match:
+        - uri:
+            exact: "/"
+        - uri:
+            exact: "/status"
+        - uri:
+            exact: "/log"
+        - uri:
+            exact: "/logs"
+      route:
         - destination:
             host: users-app
             port:
               number: 80
+    - directResponse:
+        status: 404
+        body:
+          string: "Not Found"
