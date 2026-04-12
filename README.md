@@ -32,7 +32,7 @@ The script applies all manifests in order and waits for key components to become
 | `log-agent` | DaemonSet | Tails app logs on every node |
 | `log-archiver` | CronJob | Archives logs every 10 minutes |
 | `users-app-gateway` | Gateway | Istio ingress gateway, HTTP port 80 |
-| `users-app` | VirtualService | Routes known paths to users-app; returns 404 for all others |
+| `users-app` | VirtualService | Routes known paths to users-app; fault injection + timeout + retries on `POST /log`; returns 404 for all others |
 | `users-app` | DestinationRule | LEAST_CONN balancing, connection pool limits, ISTIO_MUTUAL mTLS |
 
 ### 3. Access the API
@@ -57,10 +57,22 @@ export GATEWAY=$(kubectl -n istio-system get service istio-ingressgateway -o jso
 |--------|------|-------------|
 | `GET` | `/` | Welcome message |
 | `GET` | `/status` | Health check — returns `{"status":"ok"}` |
-| `POST` | `/log` | Append a message to the log file |
+| `POST` | `/log` | Append a message to the log file _(fault injection active — see below)_ |
 | `GET` | `/logs` | Retrieve the log file contents |
 
 Any other path (e.g. `/wrong`) is rejected by the Istio VirtualService with **404 Not Found** before the request reaches the application.
+
+#### Fault injection on `POST /log`
+
+The VirtualService injects the following behaviour for every `POST /log` request:
+
+| Policy | Value | Effect |
+|--------|-------|--------|
+| Artificial delay | 2 s (100 % of requests) | Envoy holds the request for 2 seconds before forwarding it |
+| Request timeout | 1 s | The overall deadline expires before the delay finishes → **504 Gateway Timeout** |
+| Retry attempts | 2 | Envoy retries up to 2 times; each attempt also times out after 1 s |
+
+This configuration intentionally causes `POST /log` to always fail with a timeout, which is useful for testing circuit-breaker and observability tooling.
 
 ```bash
 curl http://$GATEWAY/          # 200

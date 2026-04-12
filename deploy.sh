@@ -48,6 +48,8 @@ info "Applying Istio Gateway..."
 kubectl apply -f "$K8S_DIR/gateway.yaml"
 
 # ── 7. Istio VirtualService ─────────────────────────────────────────────────
+# POST /log: 2 s artificial delay + 1 s timeout → always times out (504).
+# Envoy will retry up to 2 times; each retry also times out after 1 s.
 info "Applying Istio VirtualService..."
 kubectl apply -f "$K8S_DIR/virtualservice.yaml"
 
@@ -79,3 +81,5 @@ kubectl get cronjob log-archiver
 kubectl get gateway users-app-gateway
 kubectl get virtualservice users-app
 kubectl get destinationrule users-app
+echo ""
+warn "Fault injection is active on POST /log: 2 s delay + 1 s timeout → 504 (up to 2 retries)"
