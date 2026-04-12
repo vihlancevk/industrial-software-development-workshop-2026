@@ -51,6 +51,10 @@ kubectl apply -f "$K8S_DIR/gateway.yaml"
 info "Applying Istio VirtualService..."
 kubectl apply -f "$K8S_DIR/virtualservice.yaml"
 
+# ── 8. Istio DestinationRule ─────────────────────────────────────────────────
+info "Applying Istio DestinationRule..."
+kubectl apply -f "$K8S_DIR/destinationrule.yaml"
+
 # ── Wait for key components ─────────────────────────────────────────────────
 info "Waiting for Deployment 'users-app' to roll out..."
 if ! kubectl rollout status deployment/users-app --timeout=120s; then
@@ -74,3 +78,4 @@ kubectl get daemonset log-agent
 kubectl get cronjob log-archiver
 kubectl get gateway users-app-gateway
 kubectl get virtualservice users-app
+kubectl get destinationrule users-app

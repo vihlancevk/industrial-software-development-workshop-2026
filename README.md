@@ -33,6 +33,7 @@ The script applies all manifests in order and waits for key components to become
 | `log-archiver` | CronJob | Archives logs every 10 minutes |
 | `users-app-gateway` | Gateway | Istio ingress gateway, HTTP port 80 |
 | `users-app` | VirtualService | Routes known paths to users-app; returns 404 for all others |
+| `users-app` | DestinationRule | LEAST_CONN balancing, connection pool limits, ISTIO_MUTUAL mTLS |
 
 ### 3. Access the API
 
@@ -88,6 +89,7 @@ Then open <http://localhost:5000>.
 │   ├── cronjob-log-archiver.yaml
 │   ├── daemonset.yaml
 │   ├── deployment.yaml
+│   ├── destinationrule.yaml
 │   ├── gateway.yaml
 │   ├── service.yaml
 │   └── virtualservice.yaml
