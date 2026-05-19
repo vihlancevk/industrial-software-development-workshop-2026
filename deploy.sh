@@ -82,9 +82,10 @@ helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
   --wait \
   --timeout 5m
 
-info "Applying Istio monitors and Telemetry..."
+info "Applying monitors and Telemetry..."
 kubectl apply -f "$K8S_DIR/prometheus/istio-monitors.yaml" \
-              -f "$K8S_DIR/prometheus/telemetry.yaml"
+              -f "$K8S_DIR/prometheus/telemetry.yaml" \
+              -f "$K8S_DIR/prometheus/app-monitor.yaml"
 
 # ── Wait for key components ─────────────────────────────────────────────────
 info "Waiting for Deployment 'users-app' to roll out..."
