@@ -21,6 +21,7 @@ require() {
 
 require kubectl
 require istioctl
+require helm
 
 info "Starting deployment from $K8S_DIR"
 
@@ -68,6 +69,23 @@ kubectl apply -f "$K8S_DIR/virtualservice.yaml"
 info "Applying Istio DestinationRule..."
 kubectl apply -f "$K8S_DIR/destinationrule.yaml"
 
+# ── 9. Prometheus (kube-prometheus-stack) ───────────────────────────────────
+info "Adding prometheus-community Helm repo..."
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update prometheus-community
+
+info "Installing kube-prometheus-stack into namespace 'monitoring'..."
+helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
+  --namespace monitoring \
+  --create-namespace \
+  --values "$K8S_DIR/prometheus/values.yaml" \
+  --wait \
+  --timeout 5m
+
+info "Applying Istio monitors and Telemetry..."
+kubectl apply -f "$K8S_DIR/prometheus/istio-monitors.yaml" \
+              -f "$K8S_DIR/prometheus/telemetry.yaml"
+
 # ── Wait for key components ─────────────────────────────────────────────────
 info "Waiting for Deployment 'users-app' to roll out..."
 if ! kubectl rollout status deployment/users-app --timeout=120s; then
@@ -94,3 +112,5 @@ kubectl get virtualservice users-app
 kubectl get destinationrule users-app
 echo ""
 warn "Fault injection is active on POST /log: 2 s delay + 1 s timeout → 504 (up to 2 retries)"
+echo ""
+info "Prometheus UI: kubectl port-forward -n monitoring svc/prometheus-kube-prometheus-prometheus 9090:9090"
