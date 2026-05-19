@@ -1,7 +1,8 @@
 import logging
 import os
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, Response
+from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 
 # Configuration
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
@@ -18,9 +19,21 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(message)s",
     handlers=[
         logging.StreamHandler(),
+        logging.FileHandler(LOG_FILE),
     ],
 )
 logger = logging.getLogger(__name__)
+
+# Prometheus metrics
+log_requests_total = Counter(
+    "log_requests_total",
+    "Total number of POST /log requests",
+    ["status"],
+)
+log_request_duration_seconds = Histogram(
+    "log_request_duration_seconds",
+    "Duration of POST /log requests in seconds",
+)
 
 app = Flask(__name__)
 
@@ -39,14 +52,15 @@ def status():
 
 @app.route("/log", methods=["POST"])
 def post_log():
-    data = request.get_json(silent=True)
-    if not data or "message" not in data:
-        return jsonify({"error": "JSON body with 'message' field required"}), 400
-    message = data["message"]
-    logger.info("POST /log: %s", message)
-    with open(LOG_FILE, "a") as f:
-        f.write(message + "\n")
-    return jsonify({"logged": message}), 201
+    with log_request_duration_seconds.time():
+        data = request.get_json(silent=True)
+        if not data or "message" not in data:
+            log_requests_total.labels(status="error").inc()
+            return jsonify({"error": "JSON body with 'message' field required"}), 400
+        message = data["message"]
+        logger.info("POST /log: %s", message)
+        log_requests_total.labels(status="success").inc()
+        return jsonify({"logged": message}), 201
 
 
 @app.route("/logs")
@@ -57,6 +71,11 @@ def get_logs():
     with open(LOG_FILE, "r") as f:
         content = f.read()
     return content, 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+
+@app.route("/metrics")
+def metrics():
+    return Response(generate_latest(), mimetype=CONTENT_TYPE_LATEST)
 
 
 if __name__ == "__main__":
